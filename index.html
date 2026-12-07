@@ -47,14 +47,15 @@ body.view .ed{display:none}
 .brand{display:flex;align-items:center;gap:10px;margin:0;font-size:14.5px;font-weight:500;letter-spacing:-.01em}
 .brand svg{width:18px;height:18px;flex:none}
 .seg{display:inline-flex;gap:2px}
-.seg button{height:30px;padding:0 10px;border:0;border-radius:4px;background:transparent;font-size:13px;font-weight:500;color:var(--faint);cursor:pointer;transition:color .15s,background .15s}
+.seg button{display:grid;place-items:center;width:32px;height:32px;padding:0;border:0;border-radius:4px;background:transparent;font-size:13px;font-weight:500;color:var(--faint);cursor:pointer;transition:color .15s,background .15s}
 .seg button:hover{color:var(--ink)}
 .seg button[aria-pressed=true]{color:var(--ink);background:var(--hi)}
-@media (pointer:coarse){.seg button{height:40px}}
+.seg svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+@media (pointer:coarse){.seg button{width:40px;height:40px}}
 </style>
 <header class="top">
   <p class="brand"><svg viewBox="0 0 18 18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y=".5" width="17" height="17"/><path d="M6.5 .5v17M11.5 .5v17M.5 6.5h17M.5 11.5h17"/></g><path fill="currentColor" d="M1 1h5v5H1zM12 7h5v4h-5zM7 12h4v5H7z"/></svg>Crossword maker</p>
-  <span class="seg" role="group" aria-label="Appearance"><button type="button" id="paperBtn" aria-pressed="false">Paper</button><button type="button" id="inkBtn" aria-pressed="false">Ink</button></span>
+  <span class="seg" role="group" aria-label="Appearance"><button type="button" id="paperBtn" aria-pressed="false" aria-label="Light" title="Light"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg></button><button type="button" id="inkBtn" aria-pressed="false" aria-label="Dark" title="Dark"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg></button></span>
 </header>
 
 <style>
@@ -74,6 +75,24 @@ body.view .ed{display:none}
 .gridwrap{display:flex;justify-content:center;margin-bottom:40px}
 .gridwrap svg{width:100%;height:auto;display:block;overflow:visible}
 .gridwrap g.cell{transform-box:fill-box;transform-origin:center}
+body.view .gridwrap g.cell{cursor:pointer}
+.gridwrap rect{transition:fill .12s}
+.cluebar{display:none}
+body.view .cluebar{display:flex;align-items:center;gap:4px;position:sticky;top:0;z-index:2;background:var(--sheet);margin:-12px 0 24px;padding:8px 0;border-bottom:1px solid #cfcec6;min-height:56px}
+.cluebar .cn{font-size:13px;font-weight:500;color:#8a8c86;min-width:2.8em;padding-left:4px;font-variant-numeric:tabular-nums}
+.cluebar .ct{flex:1;font-size:15px;line-height:1.35;color:#1b1e1e}
+.cluebar .ct.idle{color:#8a8c86}
+.cluebar button{width:36px;height:36px;flex:none;display:grid;place-items:center;border:0;border-radius:4px;background:transparent;color:#6c6f6a;cursor:pointer}
+.cluebar button:hover{background:rgba(27,30,30,.06);color:#1b1e1e}
+.cluebar svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+@media (pointer:coarse){.cluebar button{width:44px;height:44px}}
+body.view .clues li{cursor:pointer;border-radius:3px;margin-inline:-6px;padding:2px 6px;transition:background .12s}
+body.view .clues li:hover{background:rgba(27,30,30,.045)}
+body.view .clues li.on{background:#e6e2d4}
+body.view .clues li.done>span{color:#9a9c96}
+.paper.solved .cluebar .ct{color:#1b1e1e}
+.keyin{position:absolute;left:0;top:0;width:24px;height:24px;opacity:0;padding:0;border:0;font-size:16px;background:transparent;color:transparent;caret-color:transparent;pointer-events:none}
+.after{width:100%;justify-content:center;margin-top:12px}
 .clues{columns:2 220px;column-gap:40px;font-size:13.5px;line-height:1.45}
 .clues h3{font-size:12.5px;font-weight:500;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid #cfcec6;break-after:avoid}
 .clues ol{list-style:none;margin:0 0 24px;padding:0}
@@ -82,8 +101,8 @@ body.view .ed{display:none}
 .clues .en{color:#8a8c86}
 .empty{font-size:15px;color:#6c6f6a;text-align:center;padding:72px 0}
 .sample{font-size:12.5px;color:var(--faint);margin:16px 0 0;text-align:center}
-@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);min-height:0}.desk{order:-1;padding-bottom:var(--g)}.stage{position:static}}
-@media(max-width:600px){.bar .grp .btn span{display:none}.bar .grp .btn{padding:0 11px}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);min-height:0}.desk{order:-1;padding-bottom:var(--g)}.stage{position:relative;top:0}}
+@media(max-width:600px){.bar .grp .btn span{display:none}.bar .grp .btn{padding:0 11px}body.view .bar .btn.txt{padding:0 8px}body.view #pdf span{display:none}body.view #pdf{padding:0 12px}}
 </style>
 <div class="app">
 <style>
@@ -173,10 +192,12 @@ textarea.in:focus{border-color:var(--ink)}
       <div class="grp">
         <button class="btn eo" id="shuffle" type="button" title="Shuffle layout" aria-label="Shuffle layout"><svg viewBox="0 0 16 16"><path d="M2 4.5h2.2c1.3 0 2.1.6 2.8 1.6l2 2.8c.7 1 1.5 1.6 2.8 1.6H14M2 11.5h2.2c1.3 0 2.1-.6 2.8-1.6M9 6.1c.7-1 1.5-1.6 2.8-1.6H14M12 2.5l2 2-2 2M12 9.5l2 2-2 2"/></svg><span>Shuffle</span></button>
         <button class="btn eo" id="share" type="button" title="Copy share link" aria-label="Copy share link"><svg viewBox="0 0 16 16"><path d="M6.6 9.4a2.8 2.8 0 0 0 4 0l2.2-2.2a2.8 2.8 0 0 0-4-4l-.9.9M9.4 6.6a2.8 2.8 0 0 0-4 0L3.2 8.8a2.8 2.8 0 0 0 4 4l.9-.9"/></svg><span>Share link</span></button>
-        <button class="btn vo" id="reveal" type="button" aria-pressed="false">Reveal answers</button>
-        <button class="btn txt vo" id="editCopy" type="button">Edit a copy</button>
+        <button class="btn vo" id="check" type="button">Check</button>
+        <button class="btn txt vo" id="revealWord" type="button">Reveal word</button>
+        <button class="btn txt vo" id="revealAll" type="button">Reveal all</button>
+        <button class="btn txt vo" id="clearAll" type="button">Clear</button>
       </div>
-      <button class="btn pri" id="pdf" type="button"><svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg>Download PDF</button>
+      <button class="btn pri" id="pdf" type="button" aria-label="Download PDF"><svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg><span>Download PDF</span></button>
     </div>
     <div class="sharebar" id="sharebar" hidden>
       <div class="srow"><input class="in" id="shareUrl" readonly aria-label="Share link"><button class="btn" id="copyAgain" type="button">Copy</button></div>
@@ -184,6 +205,8 @@ textarea.in:focus{border-color:var(--ink)}
     </div>
     <article class="paper" id="paper"></article>
     <p class="sample" id="sampleNote">Sample puzzle. Edit the entries to make it yours.</p>
+    <div class="after vo"><button class="btn txt" id="editCopy" type="button">Make your own copy to edit</button></div>
+    <input class="keyin" id="keyin" aria-label="Type a letter" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="next">
   </div>
 </section>
 </div>
@@ -256,6 +279,9 @@ function compute() {
   layout.nums = num;
   layout.across = placed.filter(x => !x.d).sort((a, b) => a.num - b.num);
   layout.down = placed.filter(x => x.d).sort((a, b) => a.num - b.num);
+  layout.order = layout.across.concat(layout.down);
+  layout.cellWords = new Map();
+  placed.forEach(x => cellsOf(x).forEach(pos => { const v = layout.cellWords.get(pos) || []; v[x.d] = x; layout.cellWords.set(pos, v); }));
 }
 
 function gridSVG(answers) {
@@ -264,10 +290,11 @@ function gridSVG(answers) {
   for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
     const ch = cells.get(r + ',' + c), x = pad + c * C, y = pad + r * C;
     if (!ch) { if (state.shade) s += `<rect x="${x}" y="${y}" width="${C}" height="${C}" fill="#1b1e1e" stroke="#1b1e1e" stroke-width="1"/>`; continue; }
-    s += `<g class="cell" data-k="${layout.keys.get(r + ',' + c)}" data-x="${x}" data-y="${y}"><rect x="${x}" y="${y}" width="${C}" height="${C}" fill="#fbfaf7" stroke="#1b1e1e" stroke-width="1"/>`;
+    s += `<g class="cell" data-p="${r},${c}" data-k="${layout.keys.get(r + ',' + c)}" data-x="${x}" data-y="${y}"><rect x="${x}" y="${y}" width="${C}" height="${C}" fill="#fbfaf7" stroke="#1b1e1e" stroke-width="1"/>`;
     const n = nums.get(r * 1000 + c);
     if (n) s += `<text x="${x + 2.4}" y="${y + 9}" font-size="8.5" font-family="Inter Tight,Helvetica,sans-serif" fill="#1b1e1e">${n}</text>`;
-    if (answers) s += `<text x="${x + C / 2}" y="${y + C / 2 + 6.5}" font-size="16" font-weight="500" text-anchor="middle" font-family="Inter Tight,Helvetica,sans-serif" fill="#1b1e1e">${ch}</text>`;
+    if (viewing) s += `<text class="v" x="${x + C / 2}" y="${y + C / 2 + 6.5}" font-size="16" font-weight="500" text-anchor="middle" font-family="Inter Tight,Helvetica,sans-serif" fill="#1b1e1e"></text>`;
+    else if (answers) s += `<text x="${x + C / 2}" y="${y + C / 2 + 6.5}" font-size="16" font-weight="500" text-anchor="middle" font-family="Inter Tight,Helvetica,sans-serif" fill="#1b1e1e">${ch}</text>`;
     s += '</g>';
   }
   const vw = W * C + pad * 2, vh = H * C + pad * 2;
@@ -281,19 +308,22 @@ function renderPaper() {
   let body;
   if (!layout || !layout.across.length && !layout.down.length) body = '<p class="empty">Add at least one answer of two letters or more to start the grid.</p>';
   else {
-    const list = (h, a) => a.length ? `<h3>${h}</h3><ol>${a.map(x => `<li><b>${x.num}</b><span>${esc(x.clue || '(no clue yet)')}${x.en ? ` <span class="en">${x.en}</span>` : ''}</span></li>`).join('')}</ol>` : '';
-    body = `<div class="gridwrap">${gridSVG(state.show)}</div><div class="clues">${list('Across', layout.across)}${list('Down', layout.down)}</div>`;
+    const list = (h, a) => a.length ? `<h3>${h}</h3><ol>${a.map(x => `<li data-w="${layout.order.indexOf(x)}"><b>${x.num}</b><span>${esc(x.clue || '(no clue yet)')}${x.en ? ` <span class="en">${x.en}</span>` : ''}</span></li>`).join('')}</ol>` : '';
+    const bar = viewing ? `<div class="cluebar"><button type="button" data-step="-1" aria-label="Previous clue"><svg viewBox="0 0 14 14"><path d="M9 2.5 4.5 7 9 11.5"/></svg></button><span class="cn" id="cbN"></span><span class="ct idle" id="cbT">Tap a square to start.</span><button type="button" data-step="1" aria-label="Next clue"><svg viewBox="0 0 14 14"><path d="M5 2.5 9.5 7 5 11.5"/></svg></button></div>` : '';
+    body = `${bar}<div class="gridwrap">${gridSVG(!viewing && state.show)}</div><div class="clues">${list('Across', layout.across)}${list('Down', layout.down)}</div>`;
   }
   $('#paper').innerHTML = `<h2>${t}</h2>${b}<hr>${body}`;
-  $('#sampleNote').hidden = !isSample;
+  $('#sampleNote').hidden = !isSample || viewing;
+  $('#paper').classList.toggle('solved', viewing && solvedOnce);
   morph();
+  if (viewing) paint();
 }
 
 // Squares glide from where they were to where they are now; new squares grow in.
 let prevPos = new Map();
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function morph() {
-  const svg = $('#paper svg'), next = new Map();
+  const svg = $('#paper .gridwrap svg'), next = new Map();
   if (!svg) { prevPos = next; return; }
   const anim = !calm.matches && prevPos.size > 0 && typeof Element.prototype.animate === 'function';
   const cx = svg.viewBox.baseVal.width / 2, cy = svg.viewBox.baseVal.height / 2;
@@ -505,22 +535,20 @@ const hashCode = () => decodeURIComponent(location.hash.slice(1));
 function setView(on) {
   viewing = on;
   document.body.classList.toggle('view', on);
-  $('#reveal').setAttribute('aria-pressed', String(!!state.show));
-  $('#reveal').textContent = state.show ? 'Hide answers' : 'Reveal answers';
+  if (!on) sel = null;
 }
 async function openFromHash() {
   const code = hashCode();
   if (code.length < 4) return false;
   const shared = await decodePuzzle(code);
   if (!shared) return false;
-  state = shared; isSample = false; prevPos = new Map();
+  state = shared; isSample = false; prevPos = new Map(); loadSolve(code);
   setView(true); syncFields(); renderRows();
   $('#sharebar').hidden = true;
   return true;
 }
 window.addEventListener('hashchange', async () => { if (await openFromHash()) refresh(true); });
 
-$('#reveal').addEventListener('click', () => { state.show = !state.show; setView(true); refresh(true); });
 $('#editCopy').addEventListener('click', () => {
   state.show = false; setView(false); save(); syncFields();
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
@@ -528,7 +556,7 @@ $('#editCopy').addEventListener('click', () => {
 });
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 async function copyLink(url) {
-  try { await navigator.clipboard.writeText(url); $('#smsg').textContent = 'Link copied. Anyone who opens it sees the puzzle with answers hidden.'; }
+  try { await navigator.clipboard.writeText(url); $('#smsg').textContent = 'Link copied. Anyone who opens it can solve the puzzle right in their browser.'; }
   catch (e) { $('#shareUrl').select(); $('#smsg').textContent = 'Select the link above and copy it.'; }
 }
 $('#share').addEventListener('click', async () => {
@@ -545,6 +573,140 @@ $('#share').addEventListener('click', async () => {
 });
 $('#copyAgain').addEventListener('click', () => { if ($('#shareUrl').value) copyLink($('#shareUrl').value); });
 $('#rows').addEventListener('input', () => { $('#sharebar').hidden = true; });
+
+
+// ---- Solving in the browser (shared view) ----
+const P = (r, c) => r + ',' + c;
+function cellsOf(w) { return Array.from(w.word, (_, j) => P(w.r + (w.d ? j : 0), w.c + (w.d ? 0 : j))); }
+let solve = {fill:{}, wrong:{}}, sel = null, solveKey = '', solvedOnce = false;
+const hashStr = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+function loadSolve(code) {
+  solveKey = 'crossword-solve-' + hashStr(code); sel = null; solvedOnce = false; solve = {fill:{}, wrong:{}};
+  try { const v = JSON.parse(localStorage.getItem(solveKey)); if (v && v.fill) solve.fill = v.fill; } catch (e) {}
+}
+const saveSolve = () => { try { localStorage.setItem(solveKey, JSON.stringify({fill:solve.fill})); } catch (e) {} };
+const wordAt = (pos, d) => layout.cellWords.get(pos)?.[d];
+const curWord = () => sel ? wordAt(sel.pos, sel.d) : null;
+
+function paint() {
+  const svg = $('#paper .gridwrap svg'); if (!svg || !viewing) return;
+  const w = curWord(), inWord = new Set(w ? cellsOf(w) : []);
+  svg.querySelectorAll('g.cell').forEach(g => {
+    const pos = g.dataset.p, rect = g.firstElementChild, t = g.querySelector('.v');
+    rect.setAttribute('fill', sel && pos === sel.pos ? '#d9d2b9' : inWord.has(pos) ? '#ece8db' : '#fbfaf7');
+    if (t) { t.textContent = solve.fill[pos] || ''; t.setAttribute('fill', solve.wrong[pos] ? '#98492e' : '#1b1e1e'); }
+  });
+  const n = $('#cbN'), t = $('#cbT');
+  if (n) {
+    if (solvedOnce && !w) { n.textContent = ''; t.textContent = 'Solved. Nicely done.'; t.classList.remove('idle'); }
+    else if (w) { n.textContent = w.num + (w.d ? 'D' : 'A'); t.textContent = clueText(w); t.classList.remove('idle'); }
+    else { n.textContent = ''; t.textContent = 'Tap a square to start.'; t.classList.add('idle'); }
+  }
+  $('#paper').querySelectorAll('.clues li[data-w]').forEach(li => {
+    const x = layout.order[+li.dataset.w]; if (!x) return;
+    li.classList.toggle('on', x === w);
+    li.classList.toggle('done', cellsOf(x).every(p => solve.fill[p]));
+  });
+}
+const keyin = $('#keyin');
+function focusKey() {
+  const g = sel && $(`#paper g.cell[data-p="${sel.pos}"]`), st = $('.stage').getBoundingClientRect();
+  if (g) { const r = g.getBoundingClientRect(); keyin.style.left = (r.left - st.left) + 'px'; keyin.style.top = (r.top - st.top) + 'px'; }
+  keyin.value = ' ';
+  try { keyin.focus({preventScroll:true}); } catch (e) { keyin.focus(); }
+}
+function select(pos, d) {
+  const cw = layout.cellWords.get(pos); if (!cw) return;
+  if (!cw[d]) d = 1 - d;
+  sel = {pos, d}; paint(); focusKey();
+}
+const firstEmpty = w => cellsOf(w).find(p => !solve.fill[p]) || cellsOf(w)[0];
+function moveWord(k) {
+  const o = layout.order; if (!o.length) return;
+  const i = o.indexOf(curWord()), nx = o[((i < 0 ? (k > 0 ? -1 : 0) : i) + k + o.length) % o.length];
+  select(firstEmpty(nx), nx.d);
+}
+function checkDone() {
+  for (const [pos, ch] of layout.cells) if (solve.fill[pos] !== ch) return;
+  if (solvedOnce) return;
+  solvedOnce = true; sel = null; keyin.blur();
+  $('#paper').classList.add('solved'); paint(); toast('Solved. Nicely done.');
+}
+function typeCh(ch) {
+  if (!sel) return;
+  solve.fill[sel.pos] = ch; delete solve.wrong[sel.pos];
+  const w = curWord(), cells = cellsOf(w), i = cells.indexOf(sel.pos);
+  if (i < cells.length - 1) sel = {pos:cells[i + 1], d:sel.d};
+  else if (cells.some(p => !solve.fill[p])) sel = {pos:firstEmpty(w), d:sel.d};
+  else { const o = layout.order, nx = o[(o.indexOf(w) + 1) % o.length]; sel = {pos:firstEmpty(nx), d:nx.d}; }
+  saveSolve(); paint(); focusKey(); checkDone();
+}
+function back() {
+  if (!sel) return;
+  if (solve.fill[sel.pos]) delete solve.fill[sel.pos];
+  else {
+    const cells = cellsOf(curWord()), i = cells.indexOf(sel.pos);
+    if (i > 0) { sel = {pos:cells[i - 1], d:sel.d}; delete solve.fill[sel.pos]; }
+  }
+  delete solve.wrong[sel.pos]; solvedOnce = false; $('#paper').classList.remove('solved');
+  saveSolve(); paint(); focusKey();
+}
+function arrow(dr, dc) {
+  if (!sel) return;
+  const want = dc ? 0 : 1;
+  if (sel.d !== want && wordAt(sel.pos, want)) { sel = {pos:sel.pos, d:want}; paint(); return; }
+  let [r, c] = sel.pos.split(',').map(Number);
+  for (let k = 0; k < Math.max(layout.W, layout.H); k++) {
+    r += dr; c += dc;
+    if (layout.cells.has(P(r, c))) { select(P(r, c), sel.d); return; }
+  }
+}
+keyin.addEventListener('keydown', e => {
+  if (!viewing || !sel || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key, go = f => { e.preventDefault(); f(); };
+  if (/^[a-z]$/i.test(k)) go(() => typeCh(k.toUpperCase()));
+  else if (k === 'Backspace' || k === 'Delete') go(back);
+  else if (k === 'ArrowLeft') go(() => arrow(0, -1));
+  else if (k === 'ArrowRight') go(() => arrow(0, 1));
+  else if (k === 'ArrowUp') go(() => arrow(-1, 0));
+  else if (k === 'ArrowDown') go(() => arrow(1, 0));
+  else if (k === 'Tab') go(() => moveWord(e.shiftKey ? -1 : 1));
+  else if (k === 'Enter' || k === ' ') go(() => select(sel.pos, 1 - sel.d));
+  else if (k === 'Escape') go(() => { sel = null; keyin.blur(); paint(); });
+});
+keyin.addEventListener('input', () => {
+  const v = keyin.value;
+  if (!v.length) back();
+  else { const m = v.replace(/[^a-z]/gi, ''); if (m) typeCh(m.slice(-1).toUpperCase()); }
+  keyin.value = ' ';
+});
+$('#paper').addEventListener('click', e => {
+  if (!viewing || !layout) return;
+  const g = e.target.closest('g.cell'), li = e.target.closest('li[data-w]'), st = e.target.closest('[data-step]');
+  if (g) { const pos = g.dataset.p; select(pos, sel && sel.pos === pos ? 1 - sel.d : sel ? sel.d : 0); }
+  else if (li) { const x = layout.order[+li.dataset.w]; if (x) select(firstEmpty(x), x.d); }
+  else if (st) moveWord(+st.dataset.step);
+});
+$('#check').addEventListener('click', () => {
+  let bad = 0, empty = 0; solve.wrong = {};
+  for (const [pos, ch] of layout.cells) { if (!solve.fill[pos]) empty++; else if (solve.fill[pos] !== ch) { solve.wrong[pos] = 1; bad++; } }
+  paint(); if (sel) focusKey();
+  toast(bad ? `${bad} ${bad === 1 ? 'square needs' : 'squares need'} another look.` : empty ? 'Everything so far is right.' : 'All correct.');
+});
+$('#revealWord').addEventListener('click', () => {
+  const w = curWord(); if (!w) { toast('Choose a clue first.'); return; }
+  cellsOf(w).forEach((p, j) => { solve.fill[p] = w.word[j]; delete solve.wrong[p]; });
+  saveSolve(); paint(); focusKey(); checkDone();
+});
+$('#revealAll').addEventListener('click', () => {
+  for (const [pos, ch] of layout.cells) solve.fill[pos] = ch;
+  solve.wrong = {}; saveSolve(); solvedOnce = true; sel = null; keyin.blur();
+  $('#paper').classList.add('solved'); paint(); toast('All answers revealed.');
+});
+$('#clearAll').addEventListener('click', () => {
+  solve = {fill:{}, wrong:{}}; solvedOnce = false; $('#paper').classList.remove('solved');
+  saveSolve(); paint(); if (sel) focusKey(); toast('Grid cleared.');
+});
 
 // ---- Ink / Paper ----
 const MODE = 'crossword-maker-mode', dark = matchMedia('(prefers-color-scheme: dark)'), root = document.documentElement;
