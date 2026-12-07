@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crossword Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&display=swap">
+<style>
+/* VOICE quiet studio tool: simple, exact, nothing extra
+   IDEA a sheet of paper on a desk, set in ink; the theme is Ink or Paper, not dark or light
+   PICTURE the live puzzle sheet, its squares gliding into place, its actions resting on its top edge
+   COLOUR warm paper #ecebe5 and charcoal ink #1c1f20, hairline rules, one muted rust only for words that didn't fit
+   TYPE Inter Tight throughout: 300 for the puzzle title, 500 for labels and actions, 400 for the rest
+   LAYOUT 8px rhythm; one 24px gutter shared by bar, editor and desk; editor left, sheet right; phone: bar, sheet, editor */
+:root{color-scheme:light dark;--bg:light-dark(#ecebe5,#1c1f20);--ink:light-dark(#1d2020,#dcddd7);--mute:light-dark(#6c6f6a,#8f948f);--faint:light-dark(#9a9c96,#62676a);--line:light-dark(#d4d3cb,#303537);--desk:light-dark(#e3e2db,#161819);--hi:light-dark(rgba(29,32,32,.055),rgba(220,221,215,.065));--warn:light-dark(#98492e,#d79b80);--sheet:#f3f2ed;--sink:#1b1e1e;--g:24px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 14px/1.5 "Inter Tight","Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:1.5px solid var(--ink);outline-offset:2px}
+@media (max-width:600px){:root{--g:16px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+/* Buttons: three ranks, one height, one radius. */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:36px;padding:0 14px;border-radius:5px;border:1px solid var(--line);background:transparent;font-size:13.5px;font-weight:500;letter-spacing:-.005em;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s,opacity .15s}
+.btn svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.btn:hover{background:var(--hi);border-color:var(--faint)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--bg);padding:0 16px}
+.btn.pri:hover{opacity:.86}
+.btn.txt{border-color:transparent;color:var(--mute);padding:0 10px}
+.btn.txt:hover{color:var(--ink);background:var(--hi);border-color:transparent}
+.btn:disabled{opacity:.45;cursor:wait}
+.btn[aria-pressed=true]{color:var(--ink);background:var(--hi);border-color:var(--faint)}
+@media (pointer:coarse){.btn{height:44px}}
+.vo{display:none}
+body.view .vo{display:inline-flex}
+body.view .eo{display:none}
+body.view .app{grid-template-columns:minmax(0,1fr)}
+body.view .ed{display:none}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;height:56px;padding:0 var(--g);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;margin:0;font-size:14.5px;font-weight:500;letter-spacing:-.01em}
+.brand svg{width:18px;height:18px;flex:none}
+.seg{display:inline-flex;gap:2px}
+.seg button{height:30px;padding:0 10px;border:0;border-radius:4px;background:transparent;font-size:13px;font-weight:500;color:var(--faint);cursor:pointer;transition:color .15s,background .15s}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{color:var(--ink);background:var(--hi)}
+@media (pointer:coarse){.seg button{height:40px}}
+</style>
+<header class="top">
+  <p class="brand"><svg viewBox="0 0 18 18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y=".5" width="17" height="17"/><path d="M6.5 .5v17M11.5 .5v17M.5 6.5h17M.5 11.5h17"/></g><path fill="currentColor" d="M1 1h5v5H1zM12 7h5v4h-5zM7 12h4v5H7z"/></svg>Crossword maker</p>
+  <span class="seg" role="group" aria-label="Appearance"><button type="button" id="paperBtn" aria-pressed="false">Paper</button><button type="button" id="inkBtn" aria-pressed="false">Ink</button></span>
+</header>
+
+<style>
+.app{display:grid;grid-template-columns:minmax(0,368px) minmax(0,1fr);min-height:calc(100vh - 56px)}
+.desk{background:var(--desk);padding:var(--g) var(--g) 64px;display:flex;justify-content:center;align-items:flex-start}
+.stage{width:100%;max-width:780px;position:sticky;top:var(--g)}
+.bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.bar .grp{display:flex;flex-wrap:wrap;gap:4px}
+.sharebar{display:grid;gap:6px;margin:0 0 12px;padding:12px;border:1px solid var(--line);border-radius:5px;background:var(--bg)}
+.srow{display:flex;gap:8px;align-items:center}
+.srow .in{flex:1;min-height:36px;padding:0;font-size:14px;color:var(--mute);border:0}
+.smsg{font-size:12.5px;color:var(--mute);margin:0}
+.paper{background:var(--sheet);color:var(--sink);padding:clamp(24px,6vw,64px);border-radius:2px;box-shadow:0 0 0 1px light-dark(rgba(29,32,32,.08),rgba(0,0,0,.5)),0 1px 2px rgba(0,0,0,.06),0 28px 56px -36px rgba(0,0,0,.5)}
+.paper h2{font-weight:300;font-size:clamp(28px,3.8vw,38px);line-height:1.08;letter-spacing:-.028em;margin:0;text-wrap:balance}
+.paper .by{font-size:14px;color:#6c6f6a;margin:8px 0 0}
+.paper hr{border:0;border-top:1px solid #cfcec6;margin:24px 0 32px}
+.gridwrap{display:flex;justify-content:center;margin-bottom:40px}
+.gridwrap svg{width:100%;height:auto;display:block;overflow:visible}
+.gridwrap g.cell{transform-box:fill-box;transform-origin:center}
+.clues{columns:2 220px;column-gap:40px;font-size:13.5px;line-height:1.45}
+.clues h3{font-size:12.5px;font-weight:500;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid #cfcec6;break-after:avoid}
+.clues ol{list-style:none;margin:0 0 24px;padding:0}
+.clues li{display:grid;grid-template-columns:2em 1fr;margin-bottom:6px;break-inside:avoid}
+.clues li b{font-weight:500;color:#8a8c86;font-variant-numeric:tabular-nums}
+.clues .en{color:#8a8c86}
+.empty{font-size:15px;color:#6c6f6a;text-align:center;padding:72px 0}
+.sample{font-size:12.5px;color:var(--faint);margin:16px 0 0;text-align:center}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);min-height:0}.desk{order:-1;padding-bottom:var(--g)}.stage{position:static}}
+@media(max-width:600px){.bar .grp .btn span{display:none}.bar .grp .btn{padding:0 11px}}
+</style>
+<div class="app">
+<style>
+.ed{padding:32px var(--g) 64px;border-right:1px solid var(--line)}
+.sec+.sec{margin-top:40px}
+.sh{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}
+.sh h2{margin:0;font-size:12.5px;font-weight:500;color:var(--mute)}
+.count{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.count.warn{color:var(--warn)}
+label.f{display:block;font-size:12.5px;color:var(--faint);margin:0}
+.in{width:100%;min-height:40px;padding:6px 0;font-size:16px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;transition:border-color .15s}
+.in:hover{border-bottom-color:var(--faint)}
+.in:focus{outline:none;border-bottom-color:var(--ink)}
+.in::placeholder{color:var(--faint)}
+.fields{display:grid;gap:16px}
+.status{font-size:13px;color:var(--warn);margin:0 0 12px}
+.rows{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:40px minmax(0,1fr) auto 32px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row .no{font-size:12.5px;font-weight:500;color:var(--faint);font-variant-numeric:tabular-nums;align-self:start;padding-top:9px}
+.row .in{border-bottom-color:transparent;min-height:32px;padding:3px 0}
+.row .in:hover{border-bottom-color:var(--line)}
+.row .in:focus{border-bottom-color:var(--ink)}
+.row .ans{font-weight:500;letter-spacing:.08em;text-transform:uppercase;font-size:15px}
+.row .len{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums;padding:0 8px}
+.row .clue{grid-column:2/-1;font-size:14.5px;color:var(--mute)}
+.row .clue:focus{color:var(--ink)}
+.row .why{grid-column:2/-1;margin:4px 0 0;font-size:12.5px;color:var(--warn)}
+.row.bad .no{color:var(--warn)}
+.x{width:32px;height:32px;border:0;border-radius:4px;background:transparent;cursor:pointer;color:var(--faint);opacity:0;display:grid;place-items:center;transition:opacity .15s,color .15s,background .15s}
+.x svg{width:12px;height:12px;stroke:currentColor;stroke-width:1.4;stroke-linecap:round}
+.row:hover .x,.row:focus-within .x,.x:focus-visible{opacity:1}
+.x:hover{color:var(--warn);background:var(--hi)}
+@media (hover:none){.x{opacity:1}}
+.under{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.under .btn.txt:first-child{margin-left:30px}
+.bulk{margin-top:12px;padding:16px;border:1px solid var(--line);border-radius:5px}
+.bulk p{font-size:12.5px;color:var(--mute);margin:0 0 8px}
+textarea.in{min-height:136px;resize:vertical;border:1px solid var(--line);border-radius:4px;padding:10px 12px;font-size:14px;line-height:1.55}
+textarea.in:hover{border-color:var(--faint)}
+textarea.in:focus{border-color:var(--ink)}
+.brow{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chk{display:flex;align-items:center;gap:12px;min-height:36px;font-size:14px;cursor:pointer}
+.chk input{width:15px;height:15px;margin:0;accent-color:var(--ink)}
+.foot{display:flex;flex-wrap:wrap;gap:4px;margin:24px 0 0 -10px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,8px);max-width:min(440px,calc(100vw - 32px));padding:10px 16px;border-radius:5px;background:var(--ink);color:var(--bg);font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<section class="ed" aria-label="Puzzle editor">
+  <div class="sec">
+    <div class="sh"><h2>Puzzle</h2></div>
+    <div class="fields">
+      <div><label class="f" for="title">Title</label><input class="in" id="title" autocomplete="off"></div>
+      <div><label class="f" for="byline">Byline</label><input class="in" id="byline" autocomplete="off" placeholder="Optional"></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sh"><h2>Entries</h2><span class="count" id="count"></span></div>
+    <p class="status" id="status" hidden></p>
+    <div class="rows" id="rows"></div>
+    <div class="under">
+      <button class="btn txt" id="addRow" type="button"><svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>Add entry</button>
+      <button class="btn txt" id="pasteToggle" type="button" aria-expanded="false" aria-controls="bulk">Paste a list</button>
+    </div>
+    <div class="bulk" id="bulk" hidden>
+      <p>One entry per line: the answer, then a colon, dash or tab, then the clue.</p>
+      <textarea class="in" id="paste" aria-label="List of entries" placeholder="LATTE: Milky drink with foam art&#10;FRENCH PRESS - Plunger brewer"></textarea>
+      <div class="brow">
+        <button class="btn" id="app" type="button">Add to entries</button>
+        <button class="btn txt" id="imp" type="button">Replace all</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="sh"><h2>Options</h2></div>
+    <label class="chk"><input type="checkbox" id="shade"> Shade unused squares</label>
+    <label class="chk"><input type="checkbox" id="show"> Show answers in preview</label>
+    <label class="chk"><input type="checkbox" id="key"> Include answer key in PDF</label>
+    <div class="foot"><button class="btn txt" id="reset" type="button">Start blank</button><button class="btn txt" id="loadSample" type="button">Load sample</button></div>
+  </div>
+</section>
+
+<section class="desk" aria-label="Puzzle preview">
+  <div class="stage">
+    <div class="bar">
+      <div class="grp">
+        <button class="btn eo" id="shuffle" type="button" title="Shuffle layout" aria-label="Shuffle layout"><svg viewBox="0 0 16 16"><path d="M2 4.5h2.2c1.3 0 2.1.6 2.8 1.6l2 2.8c.7 1 1.5 1.6 2.8 1.6H14M2 11.5h2.2c1.3 0 2.1-.6 2.8-1.6M9 6.1c.7-1 1.5-1.6 2.8-1.6H14M12 2.5l2 2-2 2M12 9.5l2 2-2 2"/></svg><span>Shuffle</span></button>
+        <button class="btn eo" id="share" type="button" title="Copy share link" aria-label="Copy share link"><svg viewBox="0 0 16 16"><path d="M6.6 9.4a2.8 2.8 0 0 0 4 0l2.2-2.2a2.8 2.8 0 0 0-4-4l-.9.9M9.4 6.6a2.8 2.8 0 0 0-4 0L3.2 8.8a2.8 2.8 0 0 0 4 4l.9-.9"/></svg><span>Share link</span></button>
+        <button class="btn vo" id="reveal" type="button" aria-pressed="false">Reveal answers</button>
+        <button class="btn txt vo" id="editCopy" type="button">Edit a copy</button>
+      </div>
+      <button class="btn pri" id="pdf" type="button"><svg viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7.5 8 11l3.5-3.5M3 13.5h10"/></svg>Download PDF</button>
+    </div>
+    <div class="sharebar" id="sharebar" hidden>
+      <div class="srow"><input class="in" id="shareUrl" readonly aria-label="Share link"><button class="btn" id="copyAgain" type="button">Copy</button></div>
+      <p class="smsg" id="smsg" role="status"></p>
+    </div>
+    <article class="paper" id="paper"></article>
+    <p class="sample" id="sampleNote">Sample puzzle. Edit the entries to make it yours.</p>
+  </div>
+</section>
+</div>
+<p class="toast" id="toast" role="status"></p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const WASM_B64 = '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IDYgAUEBaiIBRw0ACyAaQQFIDQAgIyA5ICMgOUobICEgAyAhIANIG2siASAgIC8gByA3aiAIGyIIICAgCEobICIgByAiIAdIG2siCGsiFCAUQR91IhRzIBRrQXlsIAggAWpBAnRrIAZBDXQgBnMiAUERdiABcyIBQQV0IAFzIgZBDHBqIBpBPGxqQXhqIgEgLkwNACAHITIgAyExIBYhMCAaIS0gASEuC0EBIRYgG0EBcSEBQQAhGyABDQALCyA4QQFqIjggNkcNAAsLIDRBAWohASA0ICNHDQALCyAvICBGIQEgL0EBaiEvIAFFDQALIC5BwPtCTA0AAkAgLCgCACIHQQFIDQBBAkEBIDAbIQNBACEBA0BBACABIDAbIDFqIAFBACAwGyAyakHgAGxqIgggEWogKyABai0AADoAACAIIBJqIgggCC0AACADcjoAACAHIAFBAWoiAUcNAAsLQQEhJyApQQE2AgAgKEGQyICAAGogMTYCACAoQZDAgIAAaiAyNgIAIChBkNCAgABqIDA2AgAgI0EAIAdBf2oiASAwGyAxaiIIICMgCEobISMgICABQQAgMBsgMmoiASAgIAFKGyEgICEgMSAhIDFIGyEhICIgMiAiIDJIGyEiIC0gJWohJSAkQQFqISQLICZBAWoiJiAFRw0ACyAnDQALCwJAICVBkANsICRBoI0GbGogICAiayIBQX1sQX1qICMgIWsiCEEBamxqIAEgCGsiASABQR91IgFzIAFrQWdsaiIBIA9MDQBBACAlNgKIuICAAEGQvICAAEGQwICAAEGABBCBgICAABpBkMSAgABBkMiAgABBgAQQgYCAgAAaQZDMgIAAQZDQgIAAQYAEEIGAgIAAGkGQ1ICAACATQYAEEIGAgIAAGiABIQ8gJCEEICIhCiAhIQsgICEMICMhDQsgEEEBaiIQIAJHDQALC0EAIA0gC2tBAWo2AoC4gIAAQQAgDCAKa0EBajYChLiAgAAgBUEBIAVBAUobQQJ0IQhBgKiAgAAhAQNAIAFBCGogCUGQzICAAGooAgA2AgAgAUEMaiAJQZDUgIAAaigCADYCACABIAlBkLyAgABqKAIAIAprNgIAIAFBBGogCUGQxICAAGooAgAgC2s2AgAgAUEQaiEBIAggCUEEaiIJRw0ACwsgBAsAhAEEbmFtZQAIB2N3Lndhc20BXwoABm1lbXNldAEGbWVtY3B5AglpbnB1dF9wdHIDCnJlc3VsdF9wdHIEBXdpZHRoBQZoZWlnaHQGCWNyb3NzaW5ncwcJbWF4X3dvcmRzCAZzdHJpZGUJCGdlbmVyYXRlBxIBAA9fX3N0YWNrX3BvaW50ZXIAOAlwcm9kdWNlcnMBDHByb2Nlc3NlZC1ieQEMVWJ1bnR1IGNsYW5nETE4LjEuMyAoMXVidW50dTEpACwPdGFyZ2V0X2ZlYXR1cmVzAisPbXV0YWJsZS1nbG9iYWxzKwhzaWduLWV4dA==';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SAMPLE = {title:'Morning Brew', byline:'A coffee-shop crossword', seed:7, shade:false, show:false, key:true, entries:[
+  ['ESPRESSO','Concentrated shot pulled under pressure'],['LATTE','Milky drink often topped with foam art'],['MOCHA','Coffee with a hit of chocolate'],
+  ['BARISTA','Person working the café counter'],['CREMA','Golden foam on a fresh shot'],['ARABICA','Bean species prized for its smooth flavor'],
+  ['GRINDER','Burr machine that prepares the beans'],['DECAF','Late-night order, perhaps'],['ROAST','Light, medium or dark choice'],
+  ['FILTER','Paper cone insert'],['CORTADO','Equal parts espresso and warm milk'],['BEAN','Coffee seed, informally'],
+  ['KETTLE','Gooseneck tool for pour-over'],['MUG','Desk companion for a hot drink'],['FRENCH PRESS','Plunger brewer']
+].map(([answer,clue]) => ({answer, clue}))};
+const KEY = 'crossword-maker-v1';
+const clone = o => JSON.parse(JSON.stringify(o));
+let state, isSample;
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.entries)) state = s; } catch (e) {}
+if (!state) state = clone(SAMPLE);
+isSample = JSON.stringify(state.entries) === JSON.stringify(SAMPLE.entries);
+let viewing = false;
+const save = () => { if (viewing) return; try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} };
+
+let eng = null, layout = null, dl = null;
+try { window.claude?.use?.('downloads')?.then(x => { dl = x; }).catch(() => {}); } catch (e) {}
+
+const letters = a => a.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+const enumOf = a => { const p = a.normalize('NFD').toUpperCase().split(/[^A-Z̀-ͯ]+/).map(letters).filter(Boolean); return p.length > 1 ? '(' + p.map(x => x.length).join(',') + ')' : ''; };
+
+function compute() {
+  const seen = new Set(), items = [];
+  state.entries.forEach((e, i) => {
+    const w = letters(e.answer || '');
+    const it = {i, word:w, clue:(e.clue || '').trim(), en:enumOf(e.answer || ''), placed:false, why:''};
+    if (w.length < 2) it.why = w.length ? 'Too short' : '';
+    else if (w.length > 31) it.why = 'Too long';
+    else if (seen.has(w)) it.why = 'Duplicate';
+    else if (items.filter(x => !x.why).length >= eng.max_words()) it.why = 'Over limit';
+    else seen.add(w);
+    items.push(it);
+  });
+  const use = items.filter(x => !x.why);
+  layout = {items, use, W:0, H:0, cells:new Map(), keys:new Map(), across:[], down:[], cross:0, ms:0};
+  if (!use.length) return;
+  const S = eng.stride(), p = eng.input_ptr(), mem = new Uint8Array(eng.memory.buffer);
+  use.forEach((it, k) => { for (let j = 0; j < S; j++) mem[p + k * S + j] = j < it.word.length ? it.word.charCodeAt(j) : 0; });
+  const t = performance.now();
+  eng.generate(use.length, state.seed | 0, use.length > 50 ? 120 : 300);
+  layout.ms = performance.now() - t;
+  const res = new Int32Array(eng.memory.buffer, eng.result_ptr(), use.length * 4);
+  layout.W = eng.width(); layout.H = eng.height(); layout.cross = eng.crossings();
+  use.forEach((it, k) => {
+    [it.r, it.c, it.d] = [res[k*4], res[k*4+1], res[k*4+2]];
+    it.placed = res[k*4+3] === 1;
+    if (!it.placed) { it.why = "Didn't fit"; return; }
+    for (let j = 0; j < it.word.length; j++) {
+      const pos = (it.r + (it.d ? j : 0)) + ',' + (it.c + (it.d ? 0 : j));
+      layout.cells.set(pos, it.word[j]);
+      layout.keys.set(pos, (layout.keys.has(pos) ? layout.keys.get(pos) + '|' : '') + it.word + ':' + j);
+    }
+  });
+  const placed = use.filter(x => x.placed);
+  const starts = [...new Set(placed.map(x => x.r * 1000 + x.c))].sort((a, b) => a - b);
+  const num = new Map(starts.map((s, n) => [s, n + 1]));
+  placed.forEach(x => { x.num = num.get(x.r * 1000 + x.c); });
+  layout.nums = num;
+  layout.across = placed.filter(x => !x.d).sort((a, b) => a.num - b.num);
+  layout.down = placed.filter(x => x.d).sort((a, b) => a.num - b.num);
+}
+
+function gridSVG(answers) {
+  const {W, H, cells, nums} = layout, C = 30, pad = 1.5;
+  let s = '';
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const ch = cells.get(r + ',' + c), x = pad + c * C, y = pad + r * C;
+    if (!ch) { if (state.shade) s += `<rect x="${x}" y="${y}" width="${C}" height="${C}" fill="#1b1e1e" stroke="#1b1e1e" stroke-width="1"/>`; continue; }
+    s += `<g class="cell" data-k="${layout.keys.get(r + ',' + c)}" data-x="${x}" data-y="${y}"><rect x="${x}" y="${y}" width="${C}" height="${C}" fill="#fbfaf7" stroke="#1b1e1e" stroke-width="1"/>`;
+    const n = nums.get(r * 1000 + c);
+    if (n) s += `<text x="${x + 2.4}" y="${y + 9}" font-size="8.5" font-family="Inter Tight,Helvetica,sans-serif" fill="#1b1e1e">${n}</text>`;
+    if (answers) s += `<text x="${x + C / 2}" y="${y + C / 2 + 6.5}" font-size="16" font-weight="500" text-anchor="middle" font-family="Inter Tight,Helvetica,sans-serif" fill="#1b1e1e">${ch}</text>`;
+    s += '</g>';
+  }
+  const vw = W * C + pad * 2, vh = H * C + pad * 2;
+  return `<svg viewBox="0 0 ${vw} ${vh}" style="max-width:${Math.min(W * 34, 720)}px" role="img" aria-label="Crossword grid, ${W} by ${H} squares">${s}</svg>`;
+}
+
+const clueText = x => (x.clue || '(no clue yet)') + (x.en ? ' ' + x.en : '');
+
+function renderPaper() {
+  const t = esc(state.title || 'Untitled crossword'), b = state.byline ? `<p class="by">${esc(state.byline)}</p>` : '';
+  let body;
+  if (!layout || !layout.across.length && !layout.down.length) body = '<p class="empty">Add at least one answer of two letters or more to start the grid.</p>';
+  else {
+    const list = (h, a) => a.length ? `<h3>${h}</h3><ol>${a.map(x => `<li><b>${x.num}</b><span>${esc(x.clue || '(no clue yet)')}${x.en ? ` <span class="en">${x.en}</span>` : ''}</span></li>`).join('')}</ol>` : '';
+    body = `<div class="gridwrap">${gridSVG(state.show)}</div><div class="clues">${list('Across', layout.across)}${list('Down', layout.down)}</div>`;
+  }
+  $('#paper').innerHTML = `<h2>${t}</h2>${b}<hr>${body}`;
+  $('#sampleNote').hidden = !isSample;
+  morph();
+}
+
+// Squares glide from where they were to where they are now; new squares grow in.
+let prevPos = new Map();
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+function morph() {
+  const svg = $('#paper svg'), next = new Map();
+  if (!svg) { prevPos = next; return; }
+  const anim = !calm.matches && prevPos.size > 0 && typeof Element.prototype.animate === 'function';
+  const cx = svg.viewBox.baseVal.width / 2, cy = svg.viewBox.baseVal.height / 2;
+  svg.querySelectorAll('g.cell').forEach(g => {
+    const x = +g.dataset.x, y = +g.dataset.y, keys = g.dataset.k.split('|');
+    keys.forEach(k => next.set(k, [x, y]));
+    if (!anim) return;
+    const old = keys.map(k => prevPos.get(k)).find(Boolean);
+    const delay = Math.min(Math.hypot(x - cx, y - cy) * 0.6, 160);
+    if (old) {
+      const dx = old[0] - x, dy = old[1] - y;
+      if (dx || dy) g.animate([{transform:`translate(${dx}px,${dy}px)`}, {transform:'translate(0px,0px)'}], {duration:650, delay, easing:'cubic-bezier(.22,.9,.25,1)', fill:'backwards'});
+    } else {
+      g.animate([{opacity:0, transform:'scale(.2)'}, {opacity:1, transform:'scale(1)'}], {duration:420, delay:delay + 140, easing:'cubic-bezier(.3,1.4,.5,1)', fill:'backwards'});
+    }
+  });
+  prevPos = next;
+}
+
+function renderStatus() {
+  if (!layout) return;
+  const n = layout.use.length, p = layout.use.filter(x => x.placed).length, miss = n - p;
+  const c = $('#count'), st = $('#status');
+  c.textContent = n ? `${p} of ${n} placed` : '';
+  c.classList.toggle('warn', miss > 0);
+  st.hidden = !miss;
+  st.textContent = miss ? `${miss === 1 ? 'One word doesn’t' : miss + ' words don’t'} fit yet. Try Shuffle, or add words that share letters with ${miss === 1 ? 'it' : 'them'}.` : '';
+}
+
+function renderTags() {
+  const rows = $('#rows').children;
+  layout.items.forEach(it => {
+    const row = rows[it.i]; if (!row) return;
+    const no = row.querySelector('.no'), len = row.querySelector('.len'), why = row.querySelector('.why');
+    const bad = !it.placed && !!it.why;
+    no.textContent = it.placed ? it.num + (it.d ? 'D' : 'A') : bad ? '—' : '';
+    no.title = it.placed ? it.num + (it.d ? ' Down' : ' Across') : '';
+    len.textContent = it.word.length || '';
+    why.textContent = bad ? it.why : ''; why.hidden = !bad;
+    row.classList.toggle('bad', bad);
+  });
+}
+
+const X_ICON = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>';
+function renderRows() {
+  $('#rows').innerHTML = state.entries.map((e, i) => `<div class="row" data-i="${i}">
+    <span class="no"></span>
+    <input class="in ans" id="a${i}" aria-label="Answer ${i + 1}" value="${esc(e.answer)}" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Answer">
+    <span class="len" aria-label="letters"></span>
+    <button class="x" type="button" data-del="${i}" aria-label="Remove entry ${i + 1}">${X_ICON}</button>
+    <input class="in clue" id="c${i}" aria-label="Clue ${i + 1}" value="${esc(e.clue)}" autocomplete="off" placeholder="Clue">
+    <p class="why" hidden></p>
+  </div>`).join('');
+}
+
+let timer = 0;
+function refresh(now, wait = 180) {
+  clearTimeout(timer);
+  const go = () => { if (!eng) return; compute(); renderPaper(); renderStatus(); renderTags(); save(); };
+  now ? go() : (timer = setTimeout(go, wait));
+}
+function refreshAll() { renderRows(); refresh(true); }
+function syncFields() {
+  $('#title').value = state.title || ''; $('#byline').value = state.byline || '';
+  $('#shade').checked = !!state.shade; $('#show').checked = !!state.show; $('#key').checked = state.key !== false;
+}
+let toastT = 0;
+const toast = m => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); };
+
+$('#rows').addEventListener('input', e => {
+  const row = e.target.closest('.row'); if (!row) return;
+  const en = state.entries[+row.dataset.i];
+  if (e.target.classList.contains('ans')) { en.answer = e.target.value; refresh(false, 380); }
+  else { en.clue = e.target.value; isSample = false; clearTimeout(timer); timer = setTimeout(() => { renderPaper(); save(); }, 120); }
+  isSample = false;
+});
+$('#rows').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]'); if (!d) return;
+  const i = +d.dataset.del, gone = state.entries.splice(i, 1)[0];
+  isSample = false; refreshAll();
+  toast(`Removed ${letters(gone.answer || '') || 'an empty entry'}.`);
+});
+$('#addRow').addEventListener('click', () => { state.entries.push({answer:'', clue:''}); refreshAll(); $('#a' + (state.entries.length - 1)).focus(); });
+$('#title').addEventListener('input', e => { state.title = e.target.value; refresh(); });
+$('#byline').addEventListener('input', e => { state.byline = e.target.value; refresh(); });
+['shade', 'show', 'key'].forEach(k => $('#' + k).addEventListener('change', e => { state[k] = e.target.checked; refresh(true); }));
+$('#shuffle').addEventListener('click', () => { state.seed = (Math.random() * 1e9) | 0; refresh(true); toast('New layout.'); });
+
+function parseList(text) {
+  return text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    const m = l.match(/^(.+?)\s*(?:\t|:|\s[-–—]\s|\s{2,})\s*(.*)$/);
+    return m ? {answer:m[1].trim(), clue:m[2].trim()} : {answer:l, clue:''};
+  });
+}
+function importList(replace) {
+  const got = parseList($('#paste').value);
+  if (!got.length) { toast('Nothing to import. Paste one entry per line first.'); return; }
+  state.entries = replace ? got : state.entries.concat(got);
+  isSample = false; refreshAll(); $('#paste').value = ''; $('#bulk').hidden = true; $('#pasteToggle').setAttribute('aria-expanded', 'false');
+  toast(`Imported ${got.length} ${got.length === 1 ? 'entry' : 'entries'}.`);
+}
+$('#pasteToggle').addEventListener('click', () => {
+  const p = $('#bulk'), open = p.hidden; p.hidden = !open;
+  $('#pasteToggle').setAttribute('aria-expanded', String(open));
+  if (open) $('#paste').focus();
+});
+$('#imp').addEventListener('click', () => importList(true));
+$('#app').addEventListener('click', () => importList(false));
+$('#reset').addEventListener('click', () => {
+  state = {title:'My crossword', byline:'', seed:7, shade:false, show:false, key:true, entries:[{answer:'', clue:''}, {answer:'', clue:''}, {answer:'', clue:''}]};
+  isSample = false; syncFields(); refreshAll(); toast('Blank puzzle ready.');
+});
+$('#loadSample').addEventListener('click', () => { state = clone(SAMPLE); isSample = true; syncFields(); refreshAll(); toast('Sample loaded.'); });
+
+// ---- PDF ----
+function pdfGrid(doc, top, maxW, maxH, answers) {
+  const {W, H, cells, nums} = layout, cs = Math.min(maxW / W, maxH / H, 30), x0 = 54 + (504 - W * cs) / 2;
+  doc.setLineWidth(Math.max(.5, cs * .035)); doc.setDrawColor(17); doc.setTextColor(17);
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const ch = cells.get(r + ',' + c), x = x0 + c * cs, y = top + r * cs;
+    if (!ch) { if (state.shade) { doc.setFillColor(17); doc.rect(x, y, cs, cs, 'FD'); } continue; }
+    doc.rect(x, y, cs, cs, 'S');
+    const n = nums.get(r * 1000 + c);
+    if (n) { doc.setFont('helvetica', 'normal'); doc.setFontSize(Math.max(4.5, cs * .28)); doc.text(String(n), x + cs * .08, y + cs * .3); }
+    if (answers) { doc.setFont('helvetica', 'bold'); doc.setFontSize(cs * .56); doc.text(ch, x + cs / 2, y + cs * .7, {align:'center'}); }
+  }
+  return top + H * cs;
+}
+function pdfHead(doc, title, sub) {
+  doc.setTextColor(17); doc.setFont('helvetica', 'bold'); doc.setFontSize(24);
+  const tl = doc.splitTextToSize(title, 504); doc.text(tl, 54, 76); let y = 76 + (tl.length - 1) * 26;
+  if (sub) { doc.setFont('times', 'italic'); doc.setFontSize(12); doc.setTextColor(70); doc.text(doc.splitTextToSize(sub, 504)[0], 54, y + 19); y += 19; }
+  doc.setDrawColor(17); doc.setLineWidth(1.5); doc.line(54, y + 12, 558, y + 12);
+  return y + 30;
+}
+function buildPDF() {
+  const doc = new window.jspdf.jsPDF({unit:'pt', format:'letter'});
+  const title = state.title || 'Crossword', total = layout.across.length + layout.down.length;
+  let y = pdfHead(doc, title, state.byline);
+  y = pdfGrid(doc, y, 504, total > 26 ? 330 : 400, false) + 26;
+  const cols = total > 22 ? 3 : 2, gap = 22, cw = (504 - gap * (cols - 1)) / cols, lh = 12.4, bottom = 738;
+  let col = 0, top = y;
+  const flow = [];
+  [['ACROSS', layout.across], ['DOWN', layout.down]].forEach(([h, a]) => { if (a.length) { flow.push({h}); a.forEach(x => flow.push({n:x.num, t:clueText(x)})); } });
+  const nextCol = () => { col++; y = top; if (col >= cols) { doc.addPage(); col = 0; top = y = 60; } };
+  flow.forEach((it, k) => {
+    doc.setFont('times', 'normal'); doc.setFontSize(10.5);
+    if (it.h) {
+      const nx = flow[k + 1], need = 20 + (nx ? doc.splitTextToSize(nx.t, cw - 20).length * lh : 0);
+      if (y + need > bottom || (k > 0 && cols === 2 && col === 0)) nextCol();
+      const x = 54 + col * (cw + gap);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(17); doc.text(it.h, x, y + 8);
+      doc.setLineWidth(.6); doc.line(x, y + 12, x + cw, y + 12); y += 24; return;
+    }
+    const lines = doc.splitTextToSize(it.t, cw - 20), hgt = lines.length * lh + 3;
+    if (y + hgt > bottom) nextCol();
+    const x = 54 + col * (cw + gap);
+    doc.setFont('times', 'bold'); doc.text(String(it.n), x + 14, y + 8, {align:'right'});
+    doc.setFont('times', 'normal'); doc.text(lines, x + 20, y + 8, {lineHeightFactor:lh / 10.5});
+    y += hgt;
+  });
+  if (state.key !== false) {
+    doc.addPage(); const ky = pdfHead(doc, 'Answer key', title);
+    pdfGrid(doc, ky, 504, 560, true);
+  }
+  return doc.output('arraybuffer');
+}
+$('#pdf').addEventListener('click', async () => {
+  if (!layout || !layout.cells.size) { toast('Add some answers first.'); return; }
+  if (!window.jspdf) { toast('The PDF library did not load. Check your connection and reload.'); return; }
+  const btn = $('#pdf'); btn.disabled = true;
+  const name = (letters(state.title || '') ? (state.title || '').replace(/[^\w\- ]+/g, '').trim() : 'crossword') + '.pdf';
+  try {
+    const data = buildPDF();
+    if (dl) {
+      try { await dl.save({filename:name, data}); toast('PDF saved.'); }
+      catch (e) { toast(e?.code === 'declined' ? 'Download cancelled.' : e?.code === 'host_unavailable' ? 'This app cannot save files. Open the page in a browser to download.' : 'Could not save the PDF here (' + (e?.code || 'error') + ').'); }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type:'application/pdf'})); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); toast('PDF ready.');
+    }
+  } catch (e) { toast('Something went wrong building the PDF.'); console.error(e); }
+  btn.disabled = false;
+});
+
+// ---- Share links: the whole puzzle lives in the URL after the # ----
+const b64u = bytes => { let t = ''; for (let i = 0; i < bytes.length; i += 8192) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const pipe = async (bytes, T) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new T('deflate-raw'))).arrayBuffer());
+async function encodePuzzle() {
+  const data = [1, state.title || '', state.byline || '', state.seed | 0, (state.shade ? 1 : 0) | (state.key !== false ? 2 : 0),
+    state.entries.filter(e => letters(e.answer || '')).map(e => [e.answer, e.clue || ''])];
+  const raw = new TextEncoder().encode(JSON.stringify(data));
+  if (window.CompressionStream) { try { return 'z' + b64u(await pipe(raw, CompressionStream)); } catch (e) {} }
+  return 'j' + b64u(raw);
+}
+async function decodePuzzle(code) {
+  try {
+    let bytes = unb64u(code.slice(1));
+    if (code[0] === 'z') bytes = await pipe(bytes, DecompressionStream);
+    else if (code[0] !== 'j') return null;
+    const d = JSON.parse(new TextDecoder().decode(bytes));
+    if (!Array.isArray(d) || d[0] !== 1 || !Array.isArray(d[5])) return null;
+    return {title:String(d[1]), byline:String(d[2]), seed:d[3] | 0, shade:!!(d[4] & 1), key:!!(d[4] & 2), show:false,
+      entries:d[5].slice(0, 200).map(e => ({answer:String(e[0] || '').slice(0, 60), clue:String(e[1] || '').slice(0, 400)}))};
+  } catch (e) { return null; }
+}
+const hashCode = () => decodeURIComponent(location.hash.slice(1));
+function setView(on) {
+  viewing = on;
+  document.body.classList.toggle('view', on);
+  $('#reveal').setAttribute('aria-pressed', String(!!state.show));
+  $('#reveal').textContent = state.show ? 'Hide answers' : 'Reveal answers';
+}
+async function openFromHash() {
+  const code = hashCode();
+  if (code.length < 4) return false;
+  const shared = await decodePuzzle(code);
+  if (!shared) return false;
+  state = shared; isSample = false; prevPos = new Map();
+  setView(true); syncFields(); renderRows();
+  $('#sharebar').hidden = true;
+  return true;
+}
+window.addEventListener('hashchange', async () => { if (await openFromHash()) refresh(true); });
+
+$('#reveal').addEventListener('click', () => { state.show = !state.show; setView(true); refresh(true); });
+$('#editCopy').addEventListener('click', () => {
+  state.show = false; setView(false); save(); syncFields();
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  refresh(true); toast('This copy is yours to edit. It replaces your previous draft in this browser.');
+});
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+async function copyLink(url) {
+  try { await navigator.clipboard.writeText(url); $('#smsg').textContent = 'Link copied. Anyone who opens it sees the puzzle with answers hidden.'; }
+  catch (e) { $('#shareUrl').select(); $('#smsg').textContent = 'Select the link above and copy it.'; }
+}
+$('#share').addEventListener('click', async () => {
+  const bar = $('#sharebar'); bar.hidden = false;
+  if (inFrame || !/^https?:$/.test(location.protocol)) {
+    $('#shareUrl').value = '';
+    $('#smsg').textContent = 'Share links work on the hosted page, for example on GitHub Pages. They can\'t be made from inside this preview.';
+    return;
+  }
+  const url = location.href.split('#')[0] + '#' + await encodePuzzle();
+  $('#shareUrl').value = url;
+  if (url.length > 8000) $('#smsg').textContent = 'This link is very long. Some apps may cut it off.';
+  copyLink(url);
+});
+$('#copyAgain').addEventListener('click', () => { if ($('#shareUrl').value) copyLink($('#shareUrl').value); });
+$('#rows').addEventListener('input', () => { $('#sharebar').hidden = true; });
+
+// ---- Ink / Paper ----
+const MODE = 'crossword-maker-mode', dark = matchMedia('(prefers-color-scheme: dark)'), root = document.documentElement;
+function showMode() {
+  const isInk = (root.dataset.theme || (dark.matches ? 'dark' : 'light')) === 'dark';
+  $('#inkBtn').setAttribute('aria-pressed', String(isInk)); $('#paperBtn').setAttribute('aria-pressed', String(!isInk));
+}
+function setMode(m) { root.dataset.theme = m; try { localStorage.setItem(MODE, m); } catch (e) {} showMode(); }
+try { const m = localStorage.getItem(MODE); if (m === 'dark' || m === 'light') root.dataset.theme = m; } catch (e) {}
+$('#inkBtn').addEventListener('click', () => setMode('dark'));
+$('#paperBtn').addEventListener('click', () => setMode('light'));
+dark.addEventListener('change', showMode);
+new MutationObserver(showMode).observe(root, {attributes:true, attributeFilter:['data-theme']});
+showMode();
+
+(async () => {
+  await openFromHash();
+  syncFields(); renderRows(); renderPaper();
+  try {
+    const bin = Uint8Array.from(atob(WASM_B64), c => c.charCodeAt(0));
+    eng = (await WebAssembly.instantiate(bin)).instance.exports;
+    refresh(true);
+  } catch (e) { $('#status').textContent = 'Something went wrong loading the puzzle maker. Try reloading the page.'; console.error(e); }
+})();
+}
+</script>
+</body>
+</html>
